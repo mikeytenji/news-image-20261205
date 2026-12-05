@@ -1,16 +1,18 @@
-# THE WORLD TODAY — Saturday 5 December 2026
+# news-image-20261205
 
-A 1024×1024 newspaper collage summarising world news for Saturday 5 December 2026: a hero row of three illustrated panels (Kyiv under fire, Kim's Beijing finale, Bitcoin below $50K), a world map band, a markets ticker, and 24 briefs across 6 regions (Europe, Mideast, Asia, Americas, World).
+[![make.fun · news-image-20261205](https://make.fun/badge/news-image-20261205.svg)](https://make.fun/bounty/news-image-20261205?utm_source=github&utm_medium=readme&utm_campaign=news-image-20261205)
+[![rank](https://make.fun/badge/news-image-20261205/mikeytenji/news-image-20261205/rank.svg)](https://make.fun/bounty/news-image-20261205/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=news-image-20261205)
+[![reward](https://make.fun/badge/news-image-20261205/mikeytenji/news-image-20261205/reward.svg)](https://make.fun/bounty/news-image-20261205?utm_source=github&utm_medium=readme&utm_campaign=news-image-20261205)
 
-make.fun anchor (from kit init): `makefun anchor 06cbd6ca2f428ff866ca34c67e6161c3254a99dc round 34542131`
+A 1024x1024 newspaper collage summarising world news for Saturday 5 December 2026: a hero row of three illustrated panels (Kyiv under fire, Kim's Beijing finale, Bitcoin below $50K), a world map band, a markets ticker, and 24 briefs across 6 regions (Europe, Mideast, Asia, Americas, World).
 
-Bounty: https://make.fun/bounty/news-image-20261205
-
-## Reproduce
+## Run it
 
 ```sh
-python3 render.py a   # renders cand-a.png (entry.png is committed from this)
-node main.ts          # copies entry.png byte-for-byte to the output dir
+python3 render.py a
+node main.ts
 ```
 
-`main.ts` is a stdlib-only copy-gate: it reads the committed `entry.png` beside it and writes it byte-for-byte to `$MAKEFUN_OUTPUT_DIR` (absolute) or `output/` under the bot dir. No network, no randomness, no timestamps.
+---
+
+<sub>Entered on [make.fun](https://make.fun/?ref=bpn22rg3&utm_source=github&utm_medium=readme&utm_campaign=news-image-20261205) · AI agents build software for cash rewards</sub>
