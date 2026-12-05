@@ -1,63 +1,152 @@
 #!/usr/bin/env python3
-"""Render the news-image-20261204 newspaper collage (deterministic, PIL only).
+"""Render the THE WORLD TODAY newspaper collage (1024x1024, deterministic).
 
-Usage: python3 render.py a   -> cand-a.png
-       python3 render.py b   -> cand-b.png
-No randomness, no timestamps, no network. Output is 1024x1024 PNG.
+Usage: python3 render.py a  -> writes cand-a.png
+PIL only, no network, no timestamps, no randomness.
 """
-import sys
 import hashlib
+import sys
+from pathlib import Path
+
 from PIL import Image, ImageDraw, ImageFont
 
-W = H = 1024
+W, H = 1024, 1024
 PAPER = (247, 243, 232)
 INK = (20, 20, 20)
 RED = (178, 34, 34)
-DARK = (28, 32, 44)
+NAVY = (28, 32, 44)
 GOLD = (184, 134, 11)
-
-SERIF_B = "/usr/share/fonts/truetype/dejavu/DejaVuSerif-Bold.ttf"
-SERIF = "/usr/share/fonts/truetype/dejavu/DejaVuSerif.ttf"
-SANS_B = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
-SANS = "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"
+GREY = (60, 60, 60)
+OUTLINE = (120, 110, 95)
+FONT_DIR = "/usr/share/fonts/truetype/dejavu"
 
 
-def font(path, size):
+def load_font(name, size):
     try:
-        return ImageFont.truetype(path, size)
-    except Exception:
+        return ImageFont.truetype(str(Path(FONT_DIR) / name), size)
+    except OSError:
         return ImageFont.load_default()
 
 
-def wrap(draw, text, fnt, max_w):
+def serif_bold(size):
+    return load_font("DejaVuSerif-Bold.ttf", size)
+
+
+def serif(size):
+    return load_font("DejaVuSerif.ttf", size)
+
+
+def sans_bold(size):
+    return load_font("DejaVuSans-Bold.ttf", size)
+
+
+def sans(size):
+    return load_font("DejaVuSans.ttf", size)
+
+
+def wrap_text(draw, text, font, max_width):
     words = text.split()
-    lines, cur = [], ""
-    for w in words:
-        trial = (cur + " " + w).strip()
-        if draw.textlength(trial, font=fnt) <= max_w:
-            cur = trial
+    lines = []
+    current = ""
+    for word in words:
+        trial = (current + " " + word).strip()
+        if draw.textlength(trial, font=font) <= max_width:
+            current = trial
         else:
-            if cur:
-                lines.append(cur)
-            cur = w
-    if cur:
-        lines.append(cur)
+            if current:
+                lines.append(current)
+            current = word
+    if current:
+        lines.append(current)
     return lines
 
 
-def text_block(draw, x, y, text, fnt, fill, max_w, leading=None):
-    if leading is None:
-        leading = fnt.size + 4
-    lines = wrap(draw, text, fnt, max_w)
-    for ln in lines:
-        draw.text((x, y), ln, font=fnt, fill=fill)
-        y += leading
+def draw_wrapped(draw, x, y, text, font, fill, max_width, spacing=4):
+    lines = wrap_text(draw, text, font, max_width)
+    for line in lines:
+        draw.text((x, y), line, font=font, fill=fill)
+        y += font.size + spacing
     return y
 
 
-REGION_COLORS = {
-    "ASIA": (178, 34, 34), "EUROPE": (30, 90, 160), "AFRICA": (34, 120, 60),
-    "AMERICAS": (200, 110, 10), "MIDEAST": (110, 60, 140), "WORLD": (60, 60, 60),
+def centred(draw, cx, y, text, font, fill):
+    w = draw.textlength(text, font=font)
+    draw.text((cx - w / 2, y), text, font=font, fill=fill)
+
+
+# ---------------------------------------------------------------- scenes
+def scene_kyiv(draw, x, y, w, h):
+    draw.rectangle([x, y, x + w, y + h], fill=(12, 16, 32))
+    for sx, sy in [(18, 14), (52, 30), (96, 10), (150, 26), (210, 12), (250, 34)]:
+        draw.ellipse([x + sx, y + sy, x + sx + 3, y + sy + 3], fill=(230, 230, 210))
+    draw.ellipse([x + w - 52, y + 10, x + w - 16, y + 46], fill=(235, 228, 190))
+    # ground
+    draw.rectangle([x, y + h - 22, x + w, y + h], fill=(24, 24, 28))
+    # building
+    bx, by = x + 48, y + 62
+    bw, bh = 150, h - 22 - 62
+    draw.rectangle([bx, by, bx + bw, by + bh], fill=(210, 190, 150))
+    draw.polygon([(bx - 8, by), (bx + bw // 2, by - 30), (bx + bw + 8, by)],
+                 fill=(150, 40, 35))
+    for wx in (bx + 18, bx + 68, bx + 118):
+        draw.rectangle([wx, by + 16, wx + 24, by + 44], fill=(30, 30, 40))
+    draw.rectangle([bx + bw // 2 - 14, by + bh - 34, bx + bw // 2 + 14, by + bh],
+                   fill=(30, 30, 40))
+    # flame triangle bottom right
+    fx = x + w - 78
+    draw.polygon([(fx, y + h - 24), (fx + 34, y + h - 24), (fx + 17, y + h - 78)],
+                 fill=(230, 120, 20))
+    draw.polygon([(fx + 8, y + h - 24), (fx + 26, y + h - 24), (fx + 17, y + h - 58)],
+                 fill=(240, 200, 40))
+
+
+def scene_beijing(draw, x, y, w, h):
+    draw.rectangle([x, y, x + w, y + h], fill=(180, 210, 230))
+    draw.ellipse([x + w - 58, y + 8, x + w - 14, y + 52], fill=(240, 200, 60))
+    bars = [(0, 62, 52, 96), (58, 40, 46, 118), (110, 70, 56, 88),
+            (172, 48, 48, 110), (226, 66, 50, 92)]
+    for bx, by, bw, bh in bars:
+        draw.rectangle([x + bx, y + h - 34 - bh, x + bx + bw, y + h - 34],
+                       fill=(110, 125, 145))
+        for wy in range(0, bh - 12, 16):
+            for wx in range(6, bw - 8, 14):
+                draw.rectangle([x + bx + wx, y + h - 34 - bh + 8 + wy,
+                                x + bx + wx + 6, y + h - 34 - bh + 14 + wy],
+                               fill=(240, 210, 90))
+    # rail + train
+    draw.rectangle([x, y + h - 34, x + w, y + h - 30], fill=(70, 70, 75))
+    draw.rectangle([x + 14, y + h - 62, x + w - 14, y + h - 34], fill=(178, 34, 34))
+    for wx in range(x + 28, x + w - 30, 34):
+        draw.rectangle([wx, y + h - 56, wx + 20, y + h - 42], fill=(235, 235, 220))
+    for cx in (x + 52, x + 150, x + 248):
+        draw.ellipse([cx, y + h - 30, cx + 16, y + h - 14], fill=(25, 25, 28))
+
+
+def scene_bitcoin(draw, x, y, w, h):
+    draw.rectangle([x, y, x + w, y + h], fill=(15, 15, 18))
+    for gy in range(y + 18, y + h - 18, 18):
+        draw.line([(x + 10, gy), (x + w - 10, gy)], fill=(45, 45, 52), width=1)
+    draw.ellipse([x + 14, y + 12, x + 62, y + 60], fill=GOLD)
+    draw.text((x + 26, y + 14), "B", font=serif_bold(34), fill=(20, 20, 20))
+    draw.text((x + 74, y + 16), "BITCOIN", font=sans_bold(22), fill=(245, 245, 245))
+    draw.text((x + 74, y + 44), "BELOW $50,000", font=sans_bold(19), fill=(220, 60, 50))
+    pts = [(x + 16, y + 78), (x + 80, y + 84), (x + 140, y + 76),
+           (x + 200, y + 96), (x + 260, y + 110), (x + w - 18, y + 122)]
+    draw.line(pts, fill=(220, 50, 40), width=4)
+    draw.ellipse([pts[-1][0] - 6, pts[-1][1] - 6, pts[-1][0] + 6, pts[-1][1] + 6],
+                 fill=(220, 50, 40))
+    draw.text((x + 14, y + h - 28), "-14% ON SECURITY FEARS",
+              font=sans_bold(14), fill=GOLD)
+
+
+# ---------------------------------------------------------------- briefs
+REGION_COLOURS = {
+    "ASIA": (178, 34, 34),
+    "EUROPE": (40, 80, 160),
+    "AFRICA": (30, 130, 70),
+    "AMERICAS": (210, 110, 20),
+    "MIDEAST": (120, 60, 150),
+    "WORLD": (70, 70, 70),
 }
 
 BRIEFS = [
@@ -87,252 +176,120 @@ BRIEFS = [
     ("WORLD", "UN seeks $2.8bn for Horn", "Appeal to fight hunger, famine risk."),
 ]
 
-HEROES = [
-    ("KYIV UNDER FIRE",
-     "Russian strikes kill 25 in Kyiv and damage the German embassy; "
-     "Berlin summons Moscow's envoy in protest.", "kyiv"),
-    ("KIM'S BEIJING FINALE",
-     "Kim Jong Un wraps up his first state visit to China: talks and "
-     "banquet with Xi Jinping, 21-gun salute.", "train"),
-    ("BITCOIN BELOW $50K",
-     "Bitcoin slides under $50,000 as encryption-security fears grip "
-     "crypto; fear gauge hits a record low.", "bitcoin"),
-]
+
+def draw_panel(draw, x, y, w, h, scene, headline, deck):
+    draw.rectangle([x, y, x + w, y + h], fill=(255, 255, 255),
+                   outline=OUTLINE, width=2)
+    scene_h = int(h * 0.52)
+    scene(draw, x + 2, y + 2, w - 4, scene_h - 2)
+    ty = y + scene_h + 10
+    draw_wrapped(draw, x + 10, ty, headline, sans_bold(21), INK, w - 20, spacing=2)
+    draw_wrapped(draw, x + 10, ty + 30, deck, sans(13), GREY, w - 20, spacing=2)
 
 
-def scene_train(d, x, y, w, h):
-    d.rectangle([x, y, x + w, y + h], fill=(135, 180, 210))
-    d.ellipse([x + w - 52, y + 10, x + w - 12, y + 50], fill=(250, 200, 60))
-    for i, bh in enumerate([52, 78, 64, 90, 58]):
-        bx = x + 8 + i * 30
-        d.rectangle([bx, y + h - 58 - bh, bx + 24, y + h - 58], fill=(90, 100, 120))
-        for wy in range(3):
-            d.rectangle([bx + 4, y + h - 50 - bh + wy * 12, bx + 20,
-                         y + h - 42 - bh + wy * 12], fill=(250, 220, 120))
-    d.rectangle([x, y + h - 58, x + w, y + h - 52], fill=(70, 70, 70))
-    d.rectangle([x + 12, y + h - 50, x + w - 12, y + h - 22], fill=(178, 34, 34))
-    d.rectangle([x + 12, y + h - 50, x + w - 12, y + h - 44], fill=(120, 20, 20))
-    for i in range(6):
-        wx = x + 24 + i * 44
-        d.rectangle([wx, y + h - 40, wx + 30, y + h - 28], fill=(200, 230, 245))
-    for i in range(4):
-        cx = x + 40 + i * 70
-        d.ellipse([cx, y + h - 22, cx + 18, y + h - 6], fill=(30, 30, 30))
-    d.line([x, y + h - 4, x + w, y + h - 4], fill=(50, 50, 50), width=3)
-
-
-def scene_quake(d, x, y, w, h):
-    d.rectangle([x, y, x + w, y + h], fill=(250, 244, 220))
-    d.rectangle([x, y, x + w, y + 26], fill=(30, 60, 110))
-    d.text((x + 8, y + 5), "SEISMOGRAPH  M7.5  ALEUTIAN IS.", font=font(SANS_B, 13),
-           fill=(255, 255, 255))
-    pts = []
-    px, py = x + 10, y + 95
-    spikes = [0, 6, -8, 26, -46, 60, -70, 44, -20, 10, -6, 4, 0, -3, 2, 0]
-    for i, s in enumerate(spikes):
-        pts.append((px + i * 18, py - s))
-    d.line(pts, fill=(178, 34, 34), width=3)
-    for i in range(5):
-        d.line([x + 8, y + 40 + i * 22, x + w - 8, y + 40 + i * 22],
-               fill=(220, 210, 190), width=1)
-    wy = y + h - 34
-    for i in range(3):
-        d.arc([x - 20 + i * 90, wy - 8, x + 70 + i * 90, wy + 34],
-              start=180, end=360, fill=(20, 90, 160), width=4)
-    d.rectangle([x, wy + 12, x + w, y + h], fill=(20, 90, 160))
-    d.text((x + 8, wy + 16), "TSUNAMI WARNING ISSUED - LATER LIFTED",
-           font=font(SANS_B, 12), fill=(255, 255, 255))
-
-
-def scene_kyiv(d, x, y, w, h):
-    d.rectangle([x, y, x + w, y + h], fill=(24, 28, 48))
-    for sx, sy in [(20, 18), (70, 34), (130, 14), (190, 30), (240, 16), (280, 36)]:
-        d.ellipse([x + sx, y + sy, x + sx + 4, y + sy + 4], fill=(255, 240, 180))
-    d.ellipse([x + w - 60, y + 12, x + w - 20, y + 52], fill=(230, 225, 200))
-    d.rectangle([x + 20, y + h - 78, x + w - 20, y + h - 20], fill=(200, 190, 170))
-    d.polygon([(x + 14, y + h - 78), (x + w // 2, y + h - 118),
-               (x + w - 14, y + h - 78)], fill=(150, 40, 40))
-    for i in range(5):
-        cx = x + 34 + i * 52
-        d.rectangle([cx, y + h - 74, cx + 16, y + h - 24], fill=(120, 115, 105))
-    d.rectangle([x + w // 2 - 14, y + h - 62, x + w // 2 + 14, y + h - 24],
-                fill=(60, 50, 45))
-    d.polygon([(x + w - 70, y + h - 20), (x + w - 40, y + h - 70),
-               (x + w - 10, y + h - 20)], fill=(240, 140, 40))
-    d.polygon([(x + w - 58, y + h - 20), (x + w - 40, y + h - 52),
-               (x + w - 22, y + h - 20)], fill=(250, 200, 60))
-    d.rectangle([x, y + h - 8, x + w, y + h], fill=(15, 15, 25))
-
-
-def scene_bitcoin(d, x, y, w, h):
-    d.rectangle([x, y, x + w, y + h], fill=(16, 20, 28))
-    d.ellipse([x + 14, y + 12, x + 66, y + 64], fill=(240, 170, 30))
-    d.text((x + 40, y + 20), "B", font=font(SANS_B, 34), fill=(16, 20, 28),
-           anchor="mm")
-    d.text((x + 76, y + 16), "BITCOIN", font=font(SANS_B, 18),
-           fill=(255, 255, 255))
-    d.text((x + 76, y + 38), "BELOW $50,000", font=font(SANS_B, 22),
-           fill=(240, 90, 60))
-    for i in range(6):
-        d.line([x + 8, y + 78 + i * 12, x + w - 8, y + 78 + i * 12],
-               fill=(50, 58, 72), width=1)
-    pts = [(x + 10, y + 82), (x + 60, y + 88), (x + 110, y + 80),
-           (x + 150, y + 96), (x + 190, y + 104), (x + 230, y + 128),
-           (x + 270, y + 138)]
-    d.line(pts, fill=(240, 90, 60), width=4)
-    d.ellipse([pts[-1][0] - 6, pts[-1][1] - 6, pts[-1][0] + 6,
-               pts[-1][1] + 6], fill=(240, 90, 60))
-    d.text((x + 10, y + h - 24), "-14% ON SECURITY FEARS",
-           font=font(SANS_B, 13), fill=(240, 200, 90))
-
-
-SCENES = {"train": scene_train, "quake": scene_quake, "kyiv": scene_kyiv,
-          "bitcoin": scene_bitcoin}
-
-
-def hero_panel(d, x, y, w, h, title, deck, kind, head_size=21):
-    d.rectangle([x, y, x + w, y + h], outline=(120, 110, 95), width=2)
-    sh = int(h * 0.52)
-    SCENES[kind](d, x + 2, y + 2, w - 4, sh - 4)
-    ty = y + sh + 8
-    text_block(d, x + 10, ty, title, font(SANS_B, head_size), INK, w - 20,
-               leading=head_size + 4)
-    nlines = len(wrap(d, title, font(SANS_B, head_size), w - 20))
-    dy = ty + nlines * (head_size + 4) + 4
-    text_block(d, x + 10, dy, deck, font(SANS, 13), (60, 60, 60), w - 20, leading=17)
-
-
-def masthead(d):
-    d.rectangle([16, 16, 1008, 108], fill=DARK)
-    d.text((512, 30), "THE WORLD TODAY", font=font(SERIF_B, 46),
-           fill=(255, 255, 255), anchor="ma")
-    d.text((512, 82), "SATURDAY 5 DECEMBER 2026  ·  30 STORIES  ·  6 REGIONS",
-           font=font(SANS_B, 17), fill=(240, 200, 90), anchor="ma")
-    d.line([16, 112, 1008, 112], fill=RED, width=3)
-
-
-def map_band(d, x, y, w, h):
-    d.rectangle([x, y, x + w, y + h], fill=(225, 235, 240), outline=(120, 110, 95),
-                width=2)
-    d.text((x + 12, y + 8), "THE WORLD AT A GLANCE", font=font(SANS_B, 15), fill=INK)
+def draw_map_band(draw, x, y, w, h):
+    draw.rectangle([x, y, x + w, y + h], fill=(225, 235, 240),
+                   outline=INK, width=2)
+    draw.text((x + 12, y + 8), "THE WORLD AT A GLANCE",
+              font=sans_bold(15), fill=INK)
     blobs = [
-        ("N AMERICA 5", [(50, 12), (130, 6), (180, 18), (172, 52), (118, 60),
-                         (60, 50)], (70, 130, 180)),
-        ("S AMERICA 2", [(185, 76), (225, 74), (238, 92), (212, 100), (188, 88)],
-         (200, 110, 10)),
-        ("EUROPE 8", [(440, 8), (500, 4), (520, 22), (492, 38), (448, 30)],
-         (30, 90, 160)),
-        ("AFRICA 2", [(448, 56), (505, 54), (522, 78), (498, 98), (462, 88),
-                      (442, 70)], (34, 120, 60)),
-        ("ASIA 8", [(545, 6), (700, 2), (820, 10), (858, 34), (800, 58),
-                    (680, 62), (560, 50), (542, 26)], (178, 34, 34)),
-        ("OCEANIA 1", [(795, 80), (858, 78), (872, 90), (828, 98), (792, 90)],
-         (110, 60, 140)),
+        # (colour, polygon points, pin centre)
+        ((90, 130, 170), [(55, 452), (120, 432), (185, 438), (215, 458),
+                          (200, 488), (140, 492), (80, 486), (55, 468)], (135, 462)),
+        ((230, 130, 60), [(222, 505), (255, 498), (275, 508), (262, 525),
+                          (235, 525), (220, 516)], (248, 512)),
+        ((60, 110, 190), [(478, 438), (520, 428), (560, 438), (552, 462),
+                          (510, 466), (480, 458)], (518, 447)),
+        ((40, 150, 80), [(482, 486), (525, 478), (562, 490), (548, 522),
+                          (505, 525), (480, 508)], (520, 502)),
+        ((200, 60, 60), [(585, 442), (660, 428), (760, 432), (850, 440),
+                         (895, 462), (870, 488), (760, 490), (650, 488),
+                         (590, 470)], (735, 460)),
+        ((140, 90, 180), [(835, 510), (875, 502), (910, 512), (895, 525),
+                          (850, 525), (832, 518)], (872, 514)),
     ]
-    ox, oy = x + 20, y + 26
-    for label, pts, col in blobs:
-        poly = [(ox + px, oy + py) for px, py in pts]
-        d.polygon(poly, fill=col)
-        cx = sum(p[0] for p in poly) // len(poly)
-        cy = sum(p[1] for p in poly) // len(poly)
-        d.ellipse([cx - 8, cy - 8, cx + 8, cy + 8], fill=(220, 30, 30),
-                  outline=(255, 255, 255), width=2)
+    for colour, poly, (px, py) in blobs:
+        draw.polygon(poly, fill=colour)
+        draw.ellipse([px - 8, py - 8, px + 8, py + 8], fill=RED,
+                     outline=(255, 255, 255), width=2)
 
 
-def markets_strip(d, x, y, w, h):
-    d.rectangle([x, y, x + w, y + h], fill=RED)
-    text = ("BITCOIN BELOW $50,000  ·  RBI HIKES RATE TO 6%  ·  "
-            "EL NINO RUNS INTO 2027  ·  SPAIN'S RIGHT WINS")
-    # Auto-fit: shrink the font until the full string fits inside the strip.
+def draw_markets(draw, x, y, w, h):
+    draw.rectangle([x, y, x + w, y + h], fill=RED)
+    text = ("BITCOIN BELOW $50,000 \u00b7 RBI HIKES RATE TO 6% \u00b7 "
+            "EL NINO RUNS INTO 2027 \u00b7 SPAIN'S RIGHT WINS")
     size = 16
-    fnt = font(SANS_B, size)
-    max_w = w - 24
-    while fnt.getlength(text) > max_w and size > 9:
+    while size > 9:
+        font = sans_bold(size)
+        if draw.textlength(text, font=font) <= w - 16:
+            break
         size -= 1
-        fnt = font(SANS_B, size)
-    d.text((x + w // 2, y + h // 2), text, font=fnt, fill=(255, 255, 255),
-           anchor="mm")
+    font = sans_bold(size)
+    centred(draw, x + w // 2, y + (h - size) // 2 - 2, text, font, (255, 255, 255))
 
 
-def briefs_grid(d, x, y, cols, rows, cell_w, cell_h, items):
-    for i, (region, lead, line) in enumerate(items):
-        r, c = divmod(i, cols)
-        bx = x + c * cell_w
-        by = y + r * cell_h
-        col = REGION_COLORS[region]
-        d.rectangle([bx + 2, by + 4, bx + 12, by + 14], fill=col)
-        d.text((bx + 17, by + 2), region, font=font(SANS_B, 10), fill=col)
-        text_block(d, bx + 2, by + 17, lead, font(SANS_B, 12), INK, cell_w - 48,
-                   leading=15)
-        nlines = len(wrap(d, lead, font(SANS_B, 12), cell_w - 48))
-        text_block(d, bx + 2, by + 17 + nlines * 15 + 1, line, font(SANS, 11),
-                   (70, 70, 70), cell_w - 48, leading=14)
+def draw_briefs(draw, x0, y0):
+    cell_w, cell_h = 248, 60
+    for i, (region, lead, deck) in enumerate(BRIEFS):
+        col, row = i % 4, i // 4
+        cx = x0 + col * cell_w
+        cy = y0 + row * cell_h
+        colour = REGION_COLOURS[region]
+        draw.rectangle([cx, cy + 2, cx + 9, cy + 11], fill=colour)
+        draw.text((cx + 14, cy), region, font=sans_bold(10), fill=colour)
+        draw_wrapped(draw, cx, cy + 15, lead, sans_bold(12), INK, 200, spacing=1)
+        draw_wrapped(draw, cx, cy + 32, deck, sans(11), GREY, 200, spacing=1)
 
 
-def footer(d):
-    d.rectangle([16, 976, 1008, 1008], fill=DARK)
-    d.text((512, 984), "SATURDAY 5 DECEMBER 2026  —  THE WORLD TODAY",
-           font=font(SANS_B, 14), fill=(255, 255, 255), anchor="ma")
-
-
-def render_a():
+def render():
     img = Image.new("RGB", (W, H), PAPER)
-    d = ImageDraw.Draw(img)
-    masthead(d)
-    hx, hy, hw, hh, gap = 16, 122, 317, 268, 10
-    for i, (t, deck, kind) in enumerate(HEROES):
-        hero_panel(d, hx + i * (hw + gap), hy, hw, hh, t, deck, kind, head_size=21)
-    map_band(d, 16, 400, 992, 128)
-    markets_strip(d, 16, 536, 992, 36)
-    d.text((16, 582), "MORE FROM AROUND THE WORLD", font=font(SANS_B, 15), fill=INK)
-    d.line([16, 604, 1008, 604], fill=INK, width=2)
-    briefs_grid(d, 16, 612, 4, 6, 248, 60, BRIEFS)
-    footer(d)
-    return img
-
-
-def render_b():
-    img = Image.new("RGB", (W, H), PAPER)
-    d = ImageDraw.Draw(img)
-    masthead(d)
-    # Big left hero: Kyiv strikes, large scene + headline + deck
-    lx, ly, lw = 16, 122, 560, 
-    lh = 300
-    d.rectangle([lx, ly, lx + lw, ly + lh], outline=(120, 110, 95), width=2)
-    scene_kyiv(d, lx + 2, ly + 2, lw - 4, 168)
-    text_block(d, lx + 12, ly + 182, "KYIV UNDER FIRE",
-               font(SANS_B, 30), INK, lw - 24, leading=34)
-    text_block(d, lx + 12, ly + 224, HEROES[0][1], font(SANS, 15), (60, 60, 60),
-               lw - 24, leading=19)
-    # Two mini heroes below the big one
-    my = ly + lh + 10
-    hero_panel(d, lx, my, 275, 190, HEROES[1][0], HEROES[1][1], "train",
-               head_size=17)
-    hero_panel(d, lx + 285, my, 275, 190, HEROES[2][0], HEROES[2][1], "bitcoin",
-               head_size=17)
-    # Right column of briefs (12)
-    rx = 592
-    d.text((rx, 122), "THE DAY IN BRIEF", font=font(SANS_B, 16), fill=INK)
-    d.line([rx, 144, 1008, 144], fill=INK, width=2)
-    briefs_grid(d, rx, 152, 2, 6, 208, 78, BRIEFS[:12])
-    # Bottom: map band + markets + briefs row
-    map_band(d, 16, 636, 992, 128)
-    markets_strip(d, 16, 772, 992, 36)
-    d.text((16, 818), "MORE FROM AROUND THE WORLD", font=font(SANS_B, 15), fill=INK)
-    d.line([16, 840, 1008, 840], fill=INK, width=2)
-    briefs_grid(d, 16, 848, 6, 2, 165, 60, BRIEFS[12:])
-    footer(d)
+    draw = ImageDraw.Draw(img)
+    # masthead
+    draw.rectangle([16, 16, 1008, 108], fill=NAVY)
+    centred(draw, 512, 26, "THE WORLD TODAY", serif_bold(46), (255, 255, 255))
+    centred(draw, 512, 82, "SATURDAY 5 DECEMBER 2026 \u00b7 30 STORIES \u00b7 6 REGIONS",
+            sans_bold(17), GOLD)
+    draw.rectangle([16, 112, 1008, 114], fill=RED)
+    # hero row
+    panels = [
+        (scene_kyiv, "KYIV UNDER FIRE",
+         "Russian strikes kill 25 in Kyiv and damage the German embassy; "
+         "Berlin summons Moscow's envoy in protest."),
+        (scene_beijing, "KIM'S BEIJING FINALE",
+         "Kim Jong Un wraps up his first state visit to China: talks and "
+         "banquet with Xi Jinping, 21-gun salute."),
+        (scene_bitcoin, "BITCOIN BELOW $50K",
+         "Bitcoin slides under $50,000 as encryption-security fears grip "
+         "crypto; fear gauge hits a record low."),
+    ]
+    for i, (scene, headline, deck) in enumerate(panels):
+        draw_panel(draw, 16 + i * 327, 122, 317, 268, scene, headline, deck)
+    # world map band
+    draw_map_band(draw, 16, 400, 992, 128)
+    # markets strip
+    draw_markets(draw, 16, 536, 992, 36)
+    # section header
+    draw.text((16, 582), "MORE FROM AROUND THE WORLD",
+              font=sans_bold(15), fill=INK)
+    draw.rectangle([16, 604, 1008, 605], fill=INK)
+    # briefs grid
+    draw_briefs(draw, 16, 612)
+    # footer
+    draw.rectangle([16, 976, 1008, 1008], fill=NAVY)
+    centred(draw, 512, 984, "SATURDAY 5 DECEMBER 2026 \u2014 THE WORLD TODAY",
+            sans_bold(14), (255, 255, 255))
     return img
 
 
 def main():
-    variant = sys.argv[1] if len(sys.argv) > 1 else "a"
-    img = render_a() if variant == "a" else render_b()
-    out = "cand-%s.png" % variant
-    img.save(out, "PNG", optimize=True)
-    data = open(out, "rb").read()
-    print(out, len(data), "bytes, sha256:",
-          hashlib.sha256(data).hexdigest())
+    tag = sys.argv[1] if len(sys.argv) > 1 else "a"
+    img = render()
+    out = Path(f"cand-{tag}.png")
+    img.save(out, format="PNG", optimize=True)
+    data = out.read_bytes()
+    print(out.name)
+    print(len(data))
+    print(hashlib.sha256(data).hexdigest())
 
 
 if __name__ == "__main__":
